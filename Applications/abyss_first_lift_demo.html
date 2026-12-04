@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Project ABYSS · The First Lift (Prototyp)</title>
+<style>
+:root { color-scheme: dark; --navy:#081723; --panel:#101f2d; --edge:#2b4858; --accent:#4cd2e2; --orange:#f7b76b; --text:#e4f0f3; --mute:#9db5c2; }
+*{box-sizing:border-box} body{margin:0;background:linear-gradient(145deg,#071521,#0b2536 70%,#102b3a);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1220px;margin:auto;padding:20px 20px 30px}.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.15;margin:1px 0 4px;font-weight:730} h1 span{color:var(--accent)}
+.kicker{font-size:11px;letter-spacing:.16em;color:var(--orange);font-weight:750}.lead{color:var(--mute);margin:0}
+.tag{color:var(--mute);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;font-size:12px}
+.scene{background:#0b1c29;border:1px solid var(--edge);border-radius:15px;overflow:hidden;position:relative;box-shadow:0 12px 35px #030b1280}
+canvas{width:100%;height:auto;display:block;touch-action:manipulation;cursor:crosshair}
+.scenefooter{padding:10px 14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:12px;background:#0d2433}
+.dashboard{display:grid;grid-template-columns: 1.1fr .9fr;gap:12px;margin:12px 0}
+.panel{padding:17px;border-radius:12px;background:var(--panel);border:1px solid var(--edge)}
+.panel h2{margin:0 0 12px;font-size:16px}.controlrow{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px} .controlrow output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:750}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.actionrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+button,.uploadbtn{background:var(--accent);color:#08202b;border:0;border-radius:8px;padding:11px 15px;font-weight:750;cursor:pointer;font:inherit}
+button.secondary,.uploadbtn{background:#1d3443;color:var(--text);border:1px solid #476475}
+button:disabled{opacity:.5;cursor:default}
+label.toggle{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;margin-top:12px;cursor:pointer}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{border:1px solid #2a4554;border-radius:9px;padding:10px;background:#0a1a26}.metric small{display:block;color:var(--mute);font-size:11px}.metric strong{display:block;font-size:21px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.note{font-size:12px;color:var(--mute);margin:12px 0 0}.physics{margin:14px 0 0;padding:13px 15px;border-left:3px solid var(--orange);background:#122432;border-radius:6px;color:#bfd0d9;font-size:13px}
+.photo{font-size:12px;color:var(--mute);margin-top:11px}.photo label{display:inline-block;cursor:pointer;margin-right:8px}.photo input{display:none}
+@media (max-width:800px){.dashboard{grid-template-columns:1fr}main{padding:12px}.panel{padding:13px}.scenefooter{font-size:11px}}
+</style>
+</head>
+<body><main>
+<div class="top"><div><div class="kicker">PROJECT ABYSS · INTO THE DEEP</div><h1>The First Lift <span>↗</span></h1><p class="lead">Wähle einen Anschlagpunkt und beobachte, wie sich das Tauchboot nach dem Anheben ausrichtet.</p></div><div class="tag">Interaktiver 2D-Demonstrator · ohne Installation</div></div>
+<div class="scene">
+<canvas id="scene" width="1200" height="670" aria-label="Interaktive physikalische Simulation eines Tauchboots, das an einem Seil angehoben wird"></canvas>
+<div class="scenefooter"><span>▸ Klicke im markierten Bereich auf der Oberseite oder nutze den Regler.</span><span id="status">Bereit zum Anheben</span></div>
+</div>
+<div class="dashboard">
+<section class="panel"><h2>Anschlagpunkt wählen</h2>
+<div class="controlrow"><label for="attachment">Längsposition der Aufhängung (ab Bug)</label><output id="attachVal">3,45 m</output></div>
+<input id="attachment" type="range" min="2.15" max="5.40" step="0.05" value="3.45"/>
+<div class="actionrow"><button id="lift">▲ Tauchboot anheben</button><button id="reset" class="secondary">↺ Zurück auf Deck</button></div>
+<label class="toggle"><input id="showCG" type="checkbox"/> Schwerpunkt und Wirklinie anzeigen</label>
+<div class="photo"><label class="uploadbtn" for="photoUpload">Optional: freigestelltes Tauchbootbild laden</label><input id="photoUpload" type="file" accept="image/png,image/webp,image/jpeg"/><button id="removePhoto" class="secondary" style="font-size:12px;padding:8px 10px" hidden>Bild entfernen</button><br/><span>Idealerweise PNG/WebP mit transparentem Hintergrund und enger Freistellung, vollständige Seitenansicht.</span></div>
+</section>
+<section class="panel"><h2>Messwerte und Vorhersage</h2><div class="metrics">
+<div class="metric"><small>Momentane Neigung</small><strong id="theta">0,0°</strong></div>
+<div class="metric"><small>Stabile Endneigung</small><strong id="thetaEq">0,0°</strong></div>
+<div class="metric"><small>Abstand Anschlagpunkt–Schwerpunkt</small><strong id="dist">1,55 m</strong></div>
+<div class="metric"><small>Schwerpunktlage ab Bug</small><strong>3,45 m</strong></div></div>
+<p class="note">Rechenmodell: m = 18.000 kg, Schwerpunkt 1,75 m über Deck; idealisiert starres Tauchboot, eine Aufhängung und gedämpfte Drehschwingung.</p>
+</section></div>
+<div class="physics"><b>Modellannahme:</b> Das Seil greift an einem starren Punkt des Tauchboots an. Nach dem Abheben wird dessen Drehbewegung näherungsweise als gedämpftes physikalisches Pendel um den Anschlagpunkt berechnet. Der Schwerpunkt liegt in der stabilen Endlage lotrecht unter diesem Punkt. Nicht modelliert sind das anfängliche Abheben mit Deckkontakt, seitliche Bewegungen und das Schwingen des Seils selbst.</div>
+</main>
+<script>
+'use strict';
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+const attach=document.getElementById('attachment'), attachVal=document.getElementById('attachVal');
+const showCG=document.getElementById('showCG'), liftButton=document.getElementById('lift');
+const status=document.getElementById('status'); const outTheta=document.getElementById('theta'),outEq=document.getElementById('thetaEq'),outDist=document.getElementById('dist');
+const W=1200,H=670,s=79,deckY=560, xBase=320, yP=3.25;
+const m=18000,g=9.81,Icm=78000,xG=3.45,yG=1.75,zeta=.105;
+let xP=3.45,theta=0,omega=0,mode='deck',elapsed=0,last=null,loadedImage=null;
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function getVars(){const dx=xG-xP,dy=yP-yG;const d=Math.hypot(dx,dy); const eq=Math.atan2(dx,dy);const I=Icm+m*d*d;const frequency=Math.sqrt(m*g*d/I);return {dx,dy,d,eq,I,frequency};}
+function reset(){mode='deck';elapsed=0;theta=0;omega=0;status.textContent='Bereit zum Anheben';liftButton.disabled=false;updateReadouts();}
+function updateReadouts(){const v=getVars();attachVal.textContent=xP.toFixed(2).replace('.',',')+' m';outTheta.textContent=(theta*180/Math.PI).toFixed(1).replace('.',',')+'°';outEq.textContent=(v.eq*180/Math.PI).toFixed(1).replace('.',',')+'°';outDist.textContent=v.d.toFixed(2).replace('.',',')+' m';}
+attach.addEventListener('input',()=>{xP=parseFloat(attach.value);reset();});
+liftButton.addEventListener('click',()=>{if(mode==='deck'){mode='lifting';elapsed=0;theta=0;omega=0;liftButton.disabled=true;status.textContent='Hebevorgang läuft …';}});
+document.getElementById('reset').addEventListener('click',reset);
+showCG.addEventListener('change',()=>{});
+document.getElementById('photoUpload').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f)return;const u=URL.createObjectURL(f);const image=new Image();image.onload=()=>{loadedImage=image;URL.revokeObjectURL(u);document.getElementById('removePhoto').hidden=false;reset();};image.src=u;});
+document.getElementById('removePhoto').addEventListener('click',()=>{loadedImage=null;document.getElementById('removePhoto').hidden=true;document.getElementById('photoUpload').value='';reset();});
+canvas.addEventListener('pointerdown',event=>{if(mode!=='deck')return; const r=canvas.getBoundingClientRect(),mx=(event.clientX-r.left)*W/r.width,my=(event.clientY-r.top)*H/r.height;const x=(mx-xBase)/s;const py=deckY-yP*s; if(x>=2.0&&x<=5.55&&Math.abs(my-py)<48){xP=Math.round(clamp(x,2.15,5.40)/.05)*.05;attach.value=xP.toFixed(2);reset();}});
+function strokeLine(x1,y1,x2,y2,c,width){ctx.strokeStyle=c;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function roundRect(x,y,w,h,r,fill,outline,ow=.03){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(outline){ctx.strokeStyle=outline;ctx.lineWidth=ow;ctx.stroke();}}
+function drawHull(){
+// Physical vehicle dimensions in metres: x forward (left) to stern (right), y up from deck.
+ctx.save();
+const skidGrad=ctx.createLinearGradient(0,.35,0,0);skidGrad.addColorStop(0,'#5b737d');skidGrad.addColorStop(.55,'#a5bac1');skidGrad.addColorStop(1,'#243b4b');
+roundRect(.80,.10,5.20,.20,.10,skidGrad,'#cad7d8',.022);
+ctx.strokeStyle='#7d9ca8';ctx.lineWidth=.14;
+for(let x of [1.65,4.76]){ctx.beginPath();ctx.moveTo(x-.25,.25);ctx.lineTo(x+.10,1.10);ctx.lineTo(x+.48,1.12);ctx.lineTo(x+.18,.25);ctx.stroke();}
+strokeLine(1.76,.55,4.86,.55,'#657c88',.075);
+const hullGrad=ctx.createLinearGradient(0,1.1,0,3.05);hullGrad.addColorStop(0,'#667d87');hullGrad.addColorStop(.24,'#c7d8d9');hullGrad.addColorStop(.59,'#eff0e6');hullGrad.addColorStop(.95,'#f3bf52');hullGrad.addColorStop(1,'#9b6829');
+roundRect(1.10,.95,4.85,2.10,.93,hullGrad,'#b5d1d8',.035);
+// Orange roof strip
+ctx.beginPath();ctx.ellipse(3.41,2.76,2.37,.28,0,0,Math.PI*2);ctx.fillStyle='#e2a233';ctx.fill();
+ctx.save();ctx.beginPath();ctx.ellipse(1.30,1.98,1.16,1.05,0,0,2*Math.PI);ctx.fillStyle='rgba(53,158,185,.38)';ctx.fill();ctx.strokeStyle='#d5e4e6';ctx.lineWidth=.065;ctx.stroke();
+ctx.beginPath();ctx.ellipse(1.34,2.00,.91,.86,0,0,Math.PI*2);ctx.strokeStyle='rgba(191,232,245,.75)';ctx.lineWidth=.025;ctx.stroke();
+// seats and console
+roundRect(.87,1.40,.33,.68,.11,'#1c3446');roundRect(1.36,1.40,.33,.68,.11,'#1c3446');roundRect(1.52,1.21,.40,.22,.02,'#152c3a');
+strokeLine(.51,2.47,.85,2.84,'rgba(232,253,255,.62)',.085);ctx.restore();
+// flange bolts
+for(let i=0;i<20;i++){const a=i/20*2*Math.PI; ctx.beginPath();ctx.arc(2.15+.015*Math.cos(a),1.98+1.00*Math.sin(a),.018,0,2*Math.PI);ctx.fillStyle='#526e7f';ctx.fill();}
+roundRect(3.62,1.27,1.54,.55,.13,'#263f4e','#8da6b1',.025);
+roundRect(3.10,2.08,.40,.35,.10,'#4e6774','#d4e6ea',.024);
+roundRect(2.72,3.0,1.65,.21,.08,'#a36d20');
+// stabilizer and prop
+ctx.beginPath();ctx.moveTo(5.43,2.36);ctx.lineTo(5.85,3.12);ctx.lineTo(6.11,3.10);ctx.lineTo(5.90,1.94);ctx.closePath();ctx.fillStyle='#ce9940';ctx.fill();
+ctx.beginPath();ctx.ellipse(6.23,1.95,.36,.45,0,0,Math.PI*2);ctx.strokeStyle='#526774';ctx.lineWidth=.13;ctx.stroke();
+for(let a=0;a<3;a++){ctx.save();ctx.translate(6.23,1.95);ctx.rotate(a*Math.PI*2/3);ctx.beginPath();ctx.ellipse(0,.19,.075,.19,.3,0,2*Math.PI);ctx.fillStyle='#314853';ctx.fill();ctx.restore();}
+// lights and panels
+roundRect(1.95,1.09,.30,.21,.08,'#e1deaf','#ffffff',.035);roundRect(2.66,3.08,.20,.24,.05,'#314450');
+// rails, small antennas
+strokeLine(2.75,3.29,4.5,3.29,'#253d49',.044);
+for(let xx of [2.83,3.35,4.24])strokeLine(xx,3.08,xx,3.30,'#354e5b',.037);
+strokeLine(4.35,3.15,4.35,3.55,'#6c818b',.022);
+ctx.restore();
+}
+function drawBoat(pivotX,pivotY){ctx.save();ctx.translate(pivotX,pivotY);ctx.rotate(theta);ctx.scale(s,-s);ctx.translate(-xP,-yP);
+if(loadedImage){ctx.save();ctx.translate(0,3.6);ctx.scale(1,-1);ctx.drawImage(loadedImage,0,0,6.8,3.6);ctx.restore();}
+else drawHull();
+// mount points: physically fixed on top rail
+ctx.fillStyle='#f6bc68';ctx.strokeStyle='#1d333c';ctx.lineWidth=.035;
+ctx.beginPath();ctx.arc(xP,yP,.09,0,2*Math.PI);ctx.fill();ctx.stroke();
+if(showCG.checked){ctx.strokeStyle='#fcb866';ctx.lineWidth=.025;ctx.setLineDash([.07,.06]);ctx.beginPath();ctx.moveTo(xG,yG);ctx.lineTo(xP,yP);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(xG,yG,.105,0,Math.PI*2);ctx.fillStyle='#ffae52';ctx.fill();ctx.strokeStyle='#293540';ctx.lineWidth=.020;ctx.stroke();ctx.beginPath();ctx.arc(xG,yG,.040,0,Math.PI*2);ctx.fillStyle='#263740';ctx.fill();}
+ctx.restore();}
+function drawBack(){
+const sky=ctx.createLinearGradient(0,0,0,430);sky.addColorStop(0,'#1c3b53');sky.addColorStop(.5,'#52778b');sky.addColorStop(1,'#86a4ad');ctx.fillStyle=sky;ctx.fillRect(0,0,W,530);
+// cloud banks
+for(let i=0;i<11;i++){const x=((i*227+37)%1400)-90,y=55+(i*91)%155;ctx.fillStyle=i%2?'rgba(181,199,210,.08)':'rgba(13,40,59,.12)';ctx.beginPath();ctx.ellipse(x,y,220,35,.07,0,2*Math.PI);ctx.fill();}
+const sea=ctx.createLinearGradient(0,315,0,540);sea.addColorStop(0,'#45677c');sea.addColorStop(.5,'#24445c');sea.addColorStop(1,'#15344a');ctx.fillStyle=sea;ctx.fillRect(0,320,W,230);
+for(let i=0;i<65;i++){const y=328+(i*19)%210,x=(i*163)%1260;strokeLine(x,y,x+12+(i*7)%55,y+(i%3-1)*3,'rgba(195,225,230,.12)',1+(i%2));}
+// deck edge and safety rail
+ctx.strokeStyle='#8ba3af';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,398);ctx.lineTo(W,398);ctx.stroke();for(let x=28;x<W;x+=94)strokeLine(x,397,x,533,'#6b8797',3);
+const deck=ctx.createLinearGradient(0,520,0,670);deck.addColorStop(0,'#3f5968');deck.addColorStop(.4,'#314d5d');deck.addColorStop(1,'#172a39');ctx.fillStyle=deck;ctx.fillRect(0,530,W,140);
+strokeLine(0,deckY,W,deckY,'#cc9c45',5);
+for(let i=0;i<18;i++){const x=i*120-20;strokeLine(x,620,x+85,620,'rgba(227,177,73,.25)',2)}
+// background silhouette of ship structures
+ctx.fillStyle='#183547';ctx.fillRect(0,305,95,234);ctx.fillRect(1115,320,85,219);ctx.fillStyle='#4b6774';ctx.fillRect(102,358,24,180);
+// crane beam and hook above attachment
+}
+function render(){ctx.clearRect(0,0,W,H);drawBack();const liftProgress=mode==='deck'?0:clamp(elapsed/2.05,0,1);const smooth=liftProgress*liftProgress*(3-2*liftProgress);const py=deckY-yP*s-170*smooth,px=xBase+xP*s;
+// deck contact shadow
+if(mode==='deck'){ctx.fillStyle='rgba(3,10,17,.4)';ctx.beginPath();ctx.ellipse(xBase+3.45*s,deckY+8,260,14,0,0,Math.PI*2);ctx.fill();}
+// crane with tracking trolley
+strokeLine(0,31,W,31,'#627b89',16);strokeLine(0,55,W,55,'#283e4c',5);
+ctx.beginPath();ctx.roundRect(px-32,32,64,43,9);ctx.fillStyle='#a0a9a7';ctx.fill();ctx.strokeStyle='#e3c18b';ctx.lineWidth=2;ctx.stroke();
+strokeLine(px,74,px,py-5,'#d7c7a8',3);
+// hanging connection marker
+ctx.fillStyle='#fcb866';ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.fill();
+drawBoat(px,py);
+if(showCG.checked){const dx=(xG-xP)*s,dy=(yP-yG)*s;const rx=dx*Math.cos(theta)-dy*Math.sin(theta),ry=dx*Math.sin(theta)+dy*Math.cos(theta);const sx=px+rx,sy=py+ry;strokeLine(sx,sy,sx,600,'rgba(255,176,77,.38)',2); ctx.save();ctx.font='bold 14px system-ui';ctx.fillStyle='#ffd19c';ctx.fillText('S',sx+10,sy+4);ctx.restore();}
+// informational overlays
+ctx.fillStyle='rgba(5,24,36,.78)';ctx.beginPath();ctx.roundRect(25,84,290,83,10);ctx.fill();ctx.font='bold 16px system-ui';ctx.fillStyle='#e6eef1';ctx.fillText(mode==='deck'?'1 · Anschlagpunkt auswählen':mode==='lifting'?'2 · Tauchboot wird angehoben':'3 · Gedämpfte Drehschwingung',41,114);
+ctx.font='13px system-ui';ctx.fillStyle='#b8d2dc';ctx.fillText(mode==='deck'?'Probiere verschiedene Positionen aus.':mode==='lifting'?'Die Schwerelinie sucht die Vertikale.':'Die Neigung nähert sich der stabilen Endlage.',41,140);
+ctx.fillStyle='rgba(5,24,36,.76)';ctx.beginPath();ctx.roundRect(898,90,274,81,10);ctx.fill();ctx.fillStyle='#f3bc75';ctx.font='bold 14px system-ui';ctx.fillText('MECHANIK · 2D',914,118);ctx.font='12px system-ui';ctx.fillStyle='#b8d2dc';ctx.fillText('Schwerkraft + Drehträgheit + Dämpfung',914,143);
+}
+function step(dt){const v=getVars();if(mode==='deck')return;elapsed+=dt;
+if(elapsed>.4){let a=-(m*g*v.d/v.I)*Math.sin(theta-v.eq)-2*zeta*v.frequency*omega;omega+=a*dt;theta+=omega*dt;}
+if(mode==='lifting'&&elapsed>2.05){mode='swing';status.textContent='Schwingung: Drehbewegung um den Anschlagpunkt';}
+if(mode==='swing'&&Math.abs(theta-v.eq)<.007&&Math.abs(omega)<.01&&elapsed>12){theta=v.eq;omega=0;status.textContent='Nahezu stabile Gleichgewichtslage erreicht';}
+}
+function frame(timestamp){if(last===null)last=timestamp;let elapsedFrame=clamp((timestamp-last)/1000,0,.05);last=timestamp;
+// semi-implicit Euler with fine substeps for stable damped oscillation
+while(elapsedFrame>0){const dt=Math.min(.01,elapsedFrame);step(dt);elapsedFrame-=dt;}
+updateReadouts();render();requestAnimationFrame(frame);}
+updateReadouts();requestAnimationFrame(frame);
+</script></body></html>
